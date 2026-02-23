@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASCII Art Converter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #12121a;
+            --primary: #00ff88;
+            --secondary: #ff006e;
+            --tertiary: #00d4ff;
+            --text: #e0e0e0;
+            --muted: #666680;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+            opacity: 0.03;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .ascii-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            z-index: 0;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            pointer-events: none;
+        }
+
+        .ascii-bg.active {
+            opacity: 1;
+        }
+
+        .ascii-bg canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 70px;
+            background: rgba(10, 10, 15, 0.85);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 2rem;
+            z-index: 100;
+            border-bottom: 1px solid rgba(0, 255, 136, 0.1);
+        }
+
+        .logo {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 900;
+            letter-spacing: 3px;
+            background: linear-gradient(135deg, var(--primary), var(--tertiary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: glow 2s ease-in-out infinite alternate;
+            text-shadow: 0 0 30px rgba(0, 255, 136, 0.5);
+        }
+
+        @keyframes glow {
+            from {
+                filter: drop-shadow(0 0 10px rgba(0, 255, 136, 0.5));
+            }
+            to {
+                filter: drop-shadow(0 0 25px rgba(0, 255, 136, 0.8)) drop-shadow(0 0 50px rgba(0, 212, 255, 0.4));
+            }
+        }
+
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .toggle-label {
+            font-size: 0.85rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .toggle {
+            width: 50px;
+            height: 26px;
+            background: var(--surface);
+            border-radius: 13px;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.3s ease;
+            border: 2px solid var(--muted);
+        }
+
+        .toggle::after {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            background: var(--muted);
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: all 0.3s ease;
+        }
+
+        .toggle.active {
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.4);
+        }
+
+        .toggle.active::after {
+            left: 26px;
+            background: var(--primary);
+            box-shadow: 0 0 10px var(--primary);
+        }
+
+        main {
+            position: relative;
+            z-index: 1;
+            padding-top: 90px;
+            padding-bottom: 2rem;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+
+        .upload-area {
+            background: var(--surface);
+            border: 2px dashed var(--primary);
+            border-radius: 16px;
+            padding: 3rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .upload-area:hover {
+            border-style: solid;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.2);
+            background: rgba(0, 255, 136, 0.05);
+        }
+
+        .upload-area.dragover {
+            border-color: var(--tertiary);
+            box-shadow: 0 0 40px rgba(0, 212, 255, 0.3);
+            background: rgba(0, 212, 255, 0.08);
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            display: block;
+        }
+
+        .upload-text {
+            font-size: 1.1rem;
+            color: var(--text);
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-subtext {
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+
+        .upload-area input {
+            display: none;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2rem;
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: var(--surface);
+            border-radius: 12px;
+            justify-content: center;
+            align-items: center;
+            animation: fadeIn 0.5s ease 0.2s both;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .control-label {
+            font-size: 0.75rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        input[type="range"] {
+            width: 120px;
+            height: 6px;
+            -webkit-appearance: none;
+            background: var(--surface);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: var(--primary);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--primary);
+            transition: all 0.2s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 20px var(--primary);
+        }
+
+        .slider-value {
+            font-size: 0.9rem;
+            color: var(--primary);
+            min-width: 35px;
+            text-align: center;
+        }
+
+        .mini-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            padding: 0.5rem 1rem;
+            background: var(--bg);
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            border: 1px solid transparent;
+        }
+
+        .mini-toggle:hover {
+            border-color: var(--muted);
+        }
+
+        .mini-toggle.active {
+            border-color: var(--secondary);
+            box-shadow: 0 0 15px rgba(255, 0, 110, 0.3);
+        }
+
+        .mini-toggle .indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--muted);
+            transition: all 0.3s ease;
+        }
+
+        .mini-toggle.active .indicator {
+            background: var(--secondary);
+            box-shadow: 0 0 10px var(--secondary);
+        }
+
+        .charset-select {
+            background: var(--bg);
+            border: 1px solid var(--muted);
+            color: var(--text);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-family: inherit;
+            cursor: pointer;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .charset-select:focus {
+            border-color: var(--tertiary);
+            box-shadow: 0 0 10px rgba(0, 212, 255, 0.3);
+        }
+
+        .ascii-output {
+            margin-top: 2rem;
+            background: linear-gradient(180deg, #0a0f0a 0%, #050805 100%);
+            border: 1px solid rgba(0, 255, 136, 0.2);
+            border-radius: 12px;
+            padding: 1rem;
+            overflow-x: auto;
+            min-height: 300px;
+            position: relative;
+            animation: fadeIn 0.5s ease 0.4s both;
+        }
+
+        .ascii-output::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0, 0, 0, 0.15) 2px,
+                rgba(0, 0, 0, 0.15) 4px
+            );
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .ascii-output::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                180deg,
+                rgba(0, 255, 136, 0.02) 0%,
+                transparent 50%,
+                rgba(0, 255, 136, 0.02) 100%
+            );
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        #ascii-result {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 8px;
+            line-height: 0.6;
+            white-space: pre;
+            color: var(--primary);
+            text-shadow: 0 0 5px rgba(0, 255, 136, 0.5);
+            position: relative;
+            z-index: 0;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 2rem;
+            color: var(--muted);
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--surface);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            margin: 0 auto 1rem;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .error-message {
+            display: none;
+            color: var(--secondary);
+            text-align: center;
+            padding: 1rem;
+            background: rgba(255, 0, 110, 0.1);
+            border-radius: 8px;
+            margin-top: 1rem;
+        }
+
+        .error-message.active {
+            display: block;
+        }
+
+        .placeholder-text {
+            text-align: center;
+            padding: 3rem;
+            color: var(--muted);
+        }
+
+        @media (max-width: 768px) {
+            .logo {
+                font-size: 1rem;
+                letter-spacing: 1px;
+            }
+
+            header {
+                padding: 0 1rem;
+            }
+
+            .controls {
+                flex-direction: column;
+                gap: 1.5rem;
+            }
+
+            #ascii-result {
+                font-size: 4px;
+            }
+
+            .upload-area {
+                padding: 2rem 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="ascii-bg" id="ascii-bg">
+        <canvas id="bg-canvas"></canvas>
+    </div>
+
+    <header>
+        <div class="logo">ASCII CONVERTER</div>
+        <div class="toggle-container">
+            <span class="toggle-label">Background</span>
+            <div class="toggle" id="bg-toggle"></div>
+        </div>
+    </header>
+
+    <main>
+        <div class="container">
+            <div class="upload-area" id="upload-area">
+                <span class="upload-icon">🖼️</span>
+                <p class="upload-text">Drop image here or click to upload</p>
+                <p class="upload-subtext">Supports PNG, JPG, GIF, WEBP</p>
+                <input type="file" id="file-input" accept="image/png,image/jpeg,image/gif,image/webp">
+            </div>
+
+            <div class="controls">
+                <div class="control-group">
+                    <span class="control-label">Width</span>
+                    <div class="slider-container">
+                        <input type="range" id="width-slider" min="50" max="200" value="100">
+                        <span class="slider-value" id="width-value">100</span>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <span class="control-label">Invert</span>
+                    <div class="mini-toggle" id="invert-toggle">
+                        <span class="indicator"></span>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <span class="control-label">Charset</span>
+                    <select class="charset-select" id="charset-select">
+                        <option value="simple">Simple</option>
+                        <option value="complex">Complex</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="loading" id="loading">
+                <div class="loading-spinner"></div>
+                <p>Converting to ASCII...</p>
+            </div>
+
+            <div class="error-message" id="error-message"></div>
+
+            <div class="ascii-output" id="ascii-output">
+                <div class="placeholder-text" id="placeholder">
+                    Your ASCII art will appear here...
+                </div>
+                <pre id="ascii-result"></pre>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const uploadArea = document.getElementById('upload-area');
+        const fileInput = document.getElementById('file-input');
+        const asciiResult = document.getElementById('ascii-result');
+        const placeholder = document.getElementById('placeholder');
+        const loading = document.getElementById('loading');
+        const errorMessage = document.getElementById('error-message');
+        const widthSlider = document.getElementById('width-slider');
+        const widthValue = document.getElementById('width-value');
+        const invertToggle = document.getElementById('invert-toggle');
+        const charsetSelect = document.getElementById('charset-select');
+        const bgToggle = document.getElementById('bg-toggle');
+        const asciiBg = document.getElementById('ascii-bg');
+        const bgCanvas = document.getElementById('bg-canvas');
+        const bgCtx = bgCanvas.getContext('2d');
+
+        const charsets = {
+            simple: ' .:-=+*#%@',
+            complex: ' .`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$'
+        };
+
+        let currentImage = null;
+        let bgAnimationId = null;
+
+        function loadSettings() {
+            const bgEnabled = localStorage.getItem('asciiBgEnabled') === 'true';
+            if (bgEnabled) {
+                bgToggle.classList.add('active');
+                asciiBg.classList.add('active');
+                startBgAnimation();
+            }
+        }
+
+        function init() {
+            loadSettings();
+            setupEventListeners();
+            resizeBgCanvas();
+            window.addEventListener('resize', resizeBgCanvas);
+        }
+
+        function setupEventListeners() {
+            uploadArea.addEventListener('click', () => fileInput.click());
+            
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                const file = e.dataTransfer.files[0];
+                if (file) handleFile(file);
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) handleFile(file);
+            });
+
+            widthSlider.addEventListener('input', () => {
+                widthValue.textContent = widthSlider.value;
+                if (currentImage) convertToAscii(currentImage);
+            });
+
+            invertToggle.addEventListener('click', () => {
+                invertToggle.classList.toggle('active');
+                if (currentImage) convertToAscii(currentImage);
+            });
+
+            charsetSelect.addEventListener('change', () => {
+                if (currentImage) convertToAscii(currentImage);
+            });
+
+            bgToggle.addEventListener('click', () => {
+                bgToggle.classList.toggle('active');
+                const isActive = bgToggle.classList.contains('active');
+                asciiBg.classList.toggle('active', isActive);
+                localStorage.setItem('asciiBgEnabled', isActive);
+                
+                if (isActive) {
+                    startBgAnimation();
+                } else {
+                    stopBgAnimation();
+                }
+            });
+        }
+
+        function handleFile(file) {
+            const validTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+            
+            if (!validTypes.includes(file.type)) {
+                showError('Invalid file type. Please upload PNG, JPG, GIF, or WEBP.');
+                return;
+            }
+
+            hideError();
+            const reader = new FileReader();
+            
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    currentImage = img;
+                    convertToAscii(img);
+                };
+                img.onerror = () => {
+                    showError('Failed to load image. The file may be corrupted.');
+                };
+                img.src = e.target.result;
+            };
+            
+            reader.onerror = () => {
+                showError('Failed to read file.');
+            };
+            
+            reader.readAsDataURL(file);
+        }
+
+        function convertToAscii(img) {
+            loading.classList.add('active');
+            placeholder.style.display = 'none';
+            asciiResult.textContent = '';
+            errorMessage.classList.remove('active');
+
+            setTimeout(() => {
+                try {
+                    const width = parseInt(widthSlider.value);
+                    const aspectRatio = img.height / img.width;
+                    const height = Math.floor(width * aspectRatio * 0.5);
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    const imageData = ctx.getImageData(0, 0, width, height);
+                    const pixels = imageData.data;
+
+                    const isInverted = invertToggle.classList.contains('active');
+                    const charset = charsetSelect.value;
+                    const chars = charsets[charset];
+
+                    let ascii = '';
+
+                    for (let y = 0; y < height; y++) {
+                        for (let x = 0; x < width; x++) {
+                            const i = (y * width + x) * 4;
+                            const r = pixels[i];
+                            const g = pixels[i + 1];
+                            const b = pixels[i + 2];
+
+                            const brightness = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+                            const charIndex = Math.floor(brightness * (chars.length - 1));
+                            const char = isInverted ? chars[chars.length - 1 - charIndex] : chars[charIndex];
+
+                            ascii += char;
+                        }
+                        ascii += '\n';
+                    }
+
+                    asciiResult.textContent = ascii;
+                } catch (err) {
+                    showError('Error converting image: ' + err.message);
+                } finally {
+                    loading.classList.remove('active');
+                }
+            }, 50);
+        }
+
+        function showError(msg) {
+            errorMessage.textContent = msg;
+            errorMessage.classList.add('active');
+            loading.classList.remove('active');
+        }
+
+        function hideError() {
+            errorMessage.classList.remove('active');
+        }
+
+        function resizeBgCanvas() {
+            bgCanvas.width = window.innerWidth;
+            bgCanvas.height = window.innerHeight;
+        }
+
+        function startBgAnimation() {
+            if (bgAnimationId) return;
+            
+            const chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン';
+            const fontSize = 14;
+            const columns = Math.ceil(bgCanvas.width / fontSize);
+            const drops = Array(columns).fill(1);
+
+            function draw() {
+                if (!bgToggle.classList.contains('active')) return;
+                
+                bgCtx.fillStyle = 'rgba(10, 10, 15, 0.05)';
+                bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+                bgCtx.fillStyle = '#00ff88';
+                bgCtx.font = fontSize + 'px JetBrains Mono';
+
+                for (let i = 0; i < drops.length; i++) {
+                    const char = chars[Math.floor(Math.random() * chars.length)];
+                    const x = i * fontSize;
+                    const y = drops[i] * fontSize;
+                    
+                    const alpha = Math.random() * 0.3 + 0.1;
+                    bgCtx.fillStyle = `rgba(0, 255, 136, ${alpha})`;
+                    bgCtx.fillText(char, x, y);
+
+                    if (y > bgCanvas.height && Math.random() > 0.975) {
+                        drops[i] = 0;
+                    }
+                    drops[i]++;
+                }
+
+                bgAnimationId = requestAnimationFrame(draw);
+            }
+
+            draw();
+        }
+
+        function stopBgAnimation() {
+            if (bgAnimationId) {
+                cancelAnimationFrame(bgAnimationId);
+                bgAnimationId = null;
+            }
+            bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+        }
+
+        init();
+    </script>
+</body>
+</html>
